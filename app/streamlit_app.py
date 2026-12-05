@@ -233,12 +233,16 @@ def main() -> None:
         st.error(st.session_state.pop("error"))
 
     run = st.session_state.get("run")
-    if run is not None and run.waiting_for_approval:
-        show_plan_review()
-    elif "result" in st.session_state:
+    reviewing = run is not None and run.waiting_for_approval
+    if reviewing or "result" in st.session_state:
+        # Earlier questions of the session stay on the page, including while the
+        # plan of a follow-up is being reviewed.
         for number, earlier in enumerate(st.session_state.get("earlier", []), start=1):
             with st.expander(f"Earlier question {number}: {earlier['question']}"):
                 st.markdown(report_body(earlier["final_report"]))
+    if reviewing:
+        show_plan_review()
+    elif "result" in st.session_state:
         show_result(st.session_state["result"])
         if run is not None:
             show_follow_up()

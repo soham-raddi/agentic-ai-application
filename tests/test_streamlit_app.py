@@ -241,3 +241,35 @@ def test_follow_up_question_on_the_page(monkeypatch):
             run = at.session_state["run"]
             run.close()
             shutil.rmtree(run.session_dir, ignore_errors=True)
+
+
+def test_earlier_answers_stay_visible_while_a_follow_up_plan_is_reviewed(monkeypatch):
+    counts = CodeOutput(code="counts = df['Sex'].value_counts()\nprint(counts.to_string())", result_variable="counts")
+    top = CodeOutput(code="print(counts.idxmax(), counts.max())", result_variable="counts")
+    llm = FakeLLM(
+        {
+            "Plan": [Plan(steps=PLAN), Plan(steps=["Show the counts.", "Find the smaller group.", "Report it."])],
+            "CodeOutput": [counts, counts, top],
+            "CriticVerdict": [PASS] * 3,
+        },
+        report="## Answer\nMore male passengers: 577 (step 3).",
+    )
+    monkeypatch.setattr("agent.llm.get_llm", lambda: llm)
+    at = AppTest.from_file(APP, default_timeout=180).run()
+    try:
+        ask(at, review_plan=True)
+        at.button[1].click().run()                       # approve the first plan
+        at.text_input[0].input("And which group is smaller?").run()
+        at.button[1].click().run()                       # ask the follow-up
+
+        # the follow-up is waiting for plan review, and the first answer is still shown
+        assert not at.exception and at.session_state["run"].waiting_for_approval
+        assert at.subheader[0].value == "Review the plan"
+        assert at.expander[0].label == f"Earlier question 1: {QUESTION}"
+        assert "More male passengers: 577 (step 3)." in "\n".join(m.value for m in at.markdown)
+        assert at.text_area[1].value == "Show the counts.\nFind the smaller group.\nReport it."
+    finally:
+        if "run" in at.session_state:
+            run = at.session_state["run"]
+            run.close()
+            shutil.rmtree(run.session_dir, ignore_errors=True)
