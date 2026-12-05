@@ -84,7 +84,10 @@ class AgentRun:
         self.callbacks = callbacks
         self.first_question = question
         self.turns: list[dict] = []  # finished questions, as shown to later ones
-        self.graph = build_graph(approve_plan=approve_plan)
+        self.graph = build_graph()
+        # Whether to pause after planning. Read on every call, so it can be
+        # changed between questions of the same session.
+        self.approve_plan = approve_plan
         self.graph_config: dict = {}
         self._turn_open = False  # a question has been started and not yet finished
 
@@ -117,6 +120,13 @@ class AgentRun:
             self.graph.update_state(self.graph_config, {"plan": clean_plan(plan)})
         return self._advance(None, on_event)
 
+    def cancel_question(self) -> None:
+        """Drop a follow-up that is waiting for plan review; the session carries on."""
+        if not self.waiting_for_approval or not self.turns:
+            raise RuntimeError("There is no paused follow-up to cancel.")
+        self.graph_config, self.run_dir = self._last_finished
+        self._turn_open = False
+
     @property
     def waiting_for_approval(self) -> bool:
         """True while the graph is paused with nodes still to run."""
@@ -148,7 +158,11 @@ class AgentRun:
 
     def _advance(self, graph_input, on_event) -> dict:
         # Passing None as the input tells LangGraph to continue from the checkpoint.
-        for update in self.graph.stream(graph_input, self.graph_config, stream_mode="updates"):
+        pause = ["planner"] if self.approve_plan else None
+        updates = self.graph.stream(
+            graph_input, self.graph_config, stream_mode="updates", interrupt_after=pause
+        )
+        for update in updates:
             for node, delta in update.items():
                 if on_event and not node.startswith("__"):  # skip the "__interrupt__" marker
                     on_event(node, delta or {})
@@ -160,6 +174,7 @@ class AgentRun:
     def _finish_turn(self, state: dict) -> None:
         """Save the report and remember this question for any follow-up."""
         self._turn_open = False
+        self._last_finished = (dict(self.graph_config), self.run_dir)  # used by cancel_question
         report = state.get("final_report") or ""
         if report:
             (self.run_dir / "report.md").write_text(report, encoding="utf-8")

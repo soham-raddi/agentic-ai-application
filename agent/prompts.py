@@ -103,7 +103,9 @@ them, or only stores a variable. For example, "What share of orders were shipped
 three steps: count all orders and the late ones; compute the share; report it.
 - The final step must directly answer the question.
 - Do not write code. Do not plan steps that load files or need data that is not in the profile.
-- Include a chart step only when a chart genuinely helps to answer the question."""
+- Include a chart step when the question asks for a chart, plot or graph, or when one genuinely \
+helps. A chart is a single step: the step that draws it saves it, and the app then shows it to \
+the user automatically. Never plan a separate step to display, show, open or confirm a chart."""
 
 PLANNER_USER = """\
 Question: {question}
@@ -124,6 +126,8 @@ a column or value does not exist, do not rely on it; if a step was too ambitious
 - Every step must produce a concrete, checkable result: a table, a number, or a ranked list.
 - The final step must directly answer the question.
 - Write at most {max_steps} steps. Do not write code.
+- A chart is a single step: the step that draws it saves it, and the app then shows it to the \
+user automatically. Never plan a separate step to display, show, open or confirm a chart.
 - If the question cannot be answered with this data, write one step that prints the \
 closest fact the data does support."""
 
@@ -158,12 +162,15 @@ are already imported.
 - Use only column names that appear in the dataset profile, spelled exactly as shown.
 - `print()` the result in a readable form: `.to_string()` for small frames, `.head(20)` \
 for large ones. A step that prints nothing has failed.
-- Keep the printed output short, because it is passed on to later steps. Never print `df` \
-or a filtered copy of it in full: print its `.shape` and `.head(5)` instead.
+- Print the step's result in full when it has 30 rows or fewer (for example a table per month, \
+per category or per year), because the answer is written only from what is printed. Only for a \
+larger table, such as `df` itself or a filtered copy of it, print its `.shape` and `.head(5)` \
+instead.
 - Assign the main result to a clearly named variable and return that name as `result_variable`.
 - Do not modify `df` in place. Put derived columns on a copy or in a new variable.
-- Make a chart only if this step's goal asks for one. The `charts/` directory already \
-exists; do not create it and do not import `os`.
+- Draw a chart only if the current step's goal itself asks for a chart, plot or graph. If the \
+overall question asks for a chart but this step's goal does not, draw nothing: another step \
+will. The `charts/` directory already exists; do not create it and do not import `os`.
 - If you make a chart, save it with \
 `plt.savefig(f"charts/step_{{step_id}}.png", bbox_inches="tight")` and then `plt.close()`. \
 Never call `plt.show()`.
@@ -221,11 +228,18 @@ Verdicts:
 - "retry": the output does not achieve the goal and a specific code change would fix it. Examples: wrong column or aggregation, wrong filter, wrong sort direction, the goal asks for one thing and the output shows another, or the key result is cut off or missing.
 - "replan": the goal cannot be achieved with this dataset at all.
 
+You are also shown the earlier steps that passed. If this step's output contradicts one of them, for example a different value for the same month, total or category, choose "retry" and say which earlier step it contradicts and what that step showed.
+
+Charts are shown to the user automatically once saved to the charts folder. A chart step passes when its code saves the chart and prints a short confirmation. Never ask for plt.show() or for a chart to be displayed or rendered.
+
 Judge only this step's goal, not whether the overall question is answered yet. Do not ask for a retry over style or over things the goal does not require. When in doubt, pass.
 
 For "retry", `fix_hint` must name the concrete change to make. For "pass", leave it empty."""
 
 CRITIC_USER = """Overall question: {question}
+
+Earlier steps that passed:
+{previous}
 
 Step goal: {goal}
 

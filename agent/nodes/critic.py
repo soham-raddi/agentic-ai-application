@@ -17,6 +17,7 @@ import pandas as pd
 
 from agent import llm, prompts
 from agent.models import CriticVerdict
+from agent.nodes.coder import summarise_previous
 from agent.state import AgentState, StepRecord, passed_records
 
 CRITIC_STDOUT_MAX_CHARS = 2000
@@ -150,6 +151,8 @@ def llm_check(state: dict) -> CriticVerdict:
         ("system", prompts.CRITIC_SYSTEM),
         ("human", prompts.CRITIC_USER.format(
             question=state["question"],
+            # so the critic can spot a step that contradicts an earlier one
+            previous=summarise_previous(state["history"]),
             goal=state["plan"][state["current_step"]],
             code=draft.get("code", ""),
             stdout=prompts.truncate(draft.get("stdout", ""), CRITIC_STDOUT_MAX_CHARS),

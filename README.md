@@ -94,6 +94,20 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 Each run writes its report and charts to `runs/<run id>/`.
 
+### Using the page
+
+- **Your data**: upload a CSV in the sidebar, or pick one of the sample datasets below
+  the upload box. "Preview" shows the first rows and the column names.
+- **Ask**: type a question in the box at the bottom and press Enter, or click one of the
+  example questions shown before the first question.
+- **Review the plan**: the agent shows the steps it intends to take. Edit, remove or add
+  steps, then click "Approve and run". Switch this off in the sidebar to skip it.
+- **Read the answer**: every question and its answer stay on the page, newest open,
+  older ones collapsed. Each has two tabs: *Answer* (with any charts) and *How it was
+  worked out*, which shows each step's code, output and critic verdict.
+- **Follow up**: later questions can build on earlier answers ("plot that", "and for
+  2013?"). "Start a new session" clears the page and the remembered results.
+
 ### Docker
 
 ```bash
@@ -211,7 +225,7 @@ happened to each. They are examples, not measured rates.
   the last three questions of the session, and only the page supports them (the command
   line and the evaluation answer one question per run).
 - **An open session keeps a kernel process running.** Closing the browser tab without
-  clicking "End session" leaves it running until the app stops.
+  clicking "Start a new session" leaves it running until the app stops.
 - **Tied to Groq.** The LLM setup uses `langchain-groq` and Groq's strict structured
   output. On the free tier, the daily token limit allows roughly 15–20 questions per
   model per day, and the per-minute limit (about 8,000 tokens) is smaller than one
@@ -267,18 +281,19 @@ v1 milestones M1–M7 are built. Still open:
   container, and a live question was answered correctly both from the command line and
   through the page served by the container.
 - v2, in progress:
-  - Done: **human plan approval.** With "Review the plan before it runs" ticked on the
-    page (the default), the run pauses after planning and shows the plan as editable
-    text; it continues when you approve. Trimming the plan is also the simplest way to
+  - Done: **human plan approval.** With "Review the plan before it runs" switched on in
+    the sidebar (the default), the run pauses after planning and shows the plan as an
+    editable form; it continues when you approve. The switch can be changed between
+    questions. Trimming the plan is also the simplest way to
     spend fewer tokens on an easy question.
   - Done: **replanning.** When a step fails (three attempts used up, or the critic says
     it cannot be done), the planner keeps the steps that passed and rewrites the rest,
     using the failure as input. This happens at most once per run; if the revised step
     fails as well, it is marked failed and the run continues. With plan review on, the
     revised plan is shown for approval too.
-  - Done: **follow-up questions.** After an answer, the page offers a follow-up box. The
-    follow-up runs in the same kernel, so variables from earlier questions are still
+  - Done: **follow-up questions.** Every question after the first in a session is a
+    follow-up. It runs in the same kernel, so variables from earlier questions are still
     there, and the planner and coder are shown the earlier questions, answers and
     variable names. Each follow-up keeps its own folder for its report and charts.
-    The kernel stays open until you click "End session" or start a new question.
+    The kernel stays open until you click "Start a new session" or switch to other data.
   - Not started: multiple CSVs, a Docker-based sandbox.

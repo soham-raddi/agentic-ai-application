@@ -116,3 +116,22 @@ def test_clean_plan():
     assert clean_plan(["Use the top 3. Report them."]) == ["Use the top 3. Report them."]
     with pytest.raises(ValueError):
         clean_plan([])
+
+
+def test_plan_review_can_be_switched_between_questions(tmp_path):
+    llm = FakeLLM(
+        {"Plan": [PLAN, PLAN], "CodeOutput": [STEP_1, STEP_2, STEP_3, STEP_1, STEP_2, STEP_3]},
+        report="## Answer\nSouth, 500.0 (step 3).",
+    )
+    with use_llm(llm):
+        run = AgentRun(FIXTURE, "q1", config={"llm_critic": False}, runs_dir=str(tmp_path))
+        try:
+            run.start()
+            assert not run.waiting_for_approval          # review off for the first question
+            run.approve_plan = True
+            run.ask("q2")
+            assert run.waiting_for_approval              # switched on for the follow-up
+            run.resume()
+            assert len(run.turns) == 2
+        finally:
+            run.close()

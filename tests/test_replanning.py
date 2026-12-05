@@ -159,3 +159,12 @@ def test_a_revised_plan_also_waits_for_approval(tmp_path):
             assert final["failed_steps"] == [] and final["final_report"]
         finally:
             run_.close()
+
+
+def test_step_labels_written_by_the_model_are_removed():
+    from agent.nodes.planner import tidy_step
+
+    assert tidy_step("Step 3: Draw the chart.") == "Draw the chart."
+    assert tidy_step("  step 12:Report it ") == "Report it"
+    assert tidy_step("Draw the chart: bars per month.") == "Draw the chart: bars per month."
+    assert tidy_step("Step one: keep this") == "Step one: keep this"

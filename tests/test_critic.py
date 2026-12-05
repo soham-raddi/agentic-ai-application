@@ -192,3 +192,30 @@ def test_advance_marks_failed_steps_and_resets_counters():
 def test_route_after_advance():
     assert route_after_advance({"plan": ["a", "b"], "current_step": 1}) == "coder"
     assert route_after_advance({"plan": ["a", "b"], "current_step": 2}) == "reporter"
+
+
+def test_llm_critic_is_shown_the_earlier_passed_steps():
+    from agent import prompts
+
+    earlier = {
+        "step_id": 1, "goal": "Find the wettest month.", "code": "wettest = 3\nprint('month', wettest)",
+        "stdout": "month 3 total 240.0\n", "error": None, "charts": [],
+        "critic_verdict": "pass", "critic_feedback": "[llm] ok", "attempt": 1,
+    }
+    rejected = dict(earlier, step_id=1, stdout="month 9 total 1.0\n", critic_verdict="retry")
+    state = make_state(goal="Report the wettest month.", history=[rejected, earlier], stdout="Wettest month: 2\n")
+    llm = FakeLLM({"CriticVerdict": [verdict("retry", "Contradicts step 1, which showed month 3.", "Use the month column.")]})
+
+    assert judge_with(llm, state) == (
+        "retry", "[llm] Contradicts step 1, which showed month 3. Fix: Use the month column.",
+    )
+    system, prompt = [m[1] for m in llm.calls[0][1]]
+    assert "contradicts" in system
+    assert "Earlier steps that passed:\nStep 1: Find the wettest month." in prompt
+    assert "month 3 total 240.0" in prompt and "Variables created: wettest" in prompt
+    assert "month 9" not in prompt                    # a rejected attempt is not shown
+    assert prompt.index("Earlier steps") < prompt.index("Step goal: Report the wettest month.")
+
+    first_step = FakeLLM({"CriticVerdict": [verdict("pass")]})
+    judge_with(first_step, make_state())
+    assert prompts.NO_PREVIOUS_STEPS in first_step.prompts_for("CriticVerdict")[0]
