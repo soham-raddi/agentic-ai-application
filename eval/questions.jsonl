@@ -1,0 +1,3 @@
+{"id": "titanic_01", "dataset": "titanic.csv", "question": "What fraction of female passengers survived?", "answer_type": "number", "difficulty": "aggregation", "expected": 0.742, "tolerance": 0.01}
+{"id": "titanic_02", "dataset": "titanic.csv", "question": "Which embarkation port (Embarked code) had the highest average fare?", "answer_type": "category", "difficulty": "comparison", "expected": "C"}
+{"id": "weather_01", "dataset": "seattle_weather.csv", "question": "Rank the years in the data by total precipitation, wettest first.", "answer_type": "list", "difficulty": "multi_step", "ordered": true, "expected": [2014, 2012, 2015, 2013]}

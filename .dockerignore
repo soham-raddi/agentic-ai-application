@@ -1,0 +1,14 @@
+# Never bake secrets into the image; pass them with --env-file at run time.
+.env
+
+.venv/
+.git/
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Local run output
+runs/
+mlruns/
+mlflow.db
+eval/results/runs/
